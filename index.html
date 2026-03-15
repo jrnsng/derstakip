@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --primary: #818cf8;
+            --text: #f1f5f9;
+            --border: #334155;
+        }
+
+        body {
+            font-family: -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 15px;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: auto;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            text-align: center;
+            width: 80%;
+            max-width: 300px;
+        }
+
+        .modal button {
+            margin: 5px;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .btn-yes {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-no {
+            background: var(--border);
+            color: white;
+        }
+
+        h2 {
+            text-align: center;
+            color: var(--primary);
+        }
+
+        .progress-box {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .progress-bg {
+            height: 10px;
+            background: #334155;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        #progress-fill {
+            height: 100%;
+            background: var(--success);
+            width: 0%;
+            transition: 0.5s ease;
+        }
+
+        .add-area {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        select,
+        input {
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--card-bg);
+            color: white;
+        }
+
+        select {
+            flex: 1;
+        }
+
+        input {
+            flex: 2;
+        }
+
+        button {
+            flex: 1;
+            background: var(--primary);
+            color: #0f172a;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .day-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .day-header {
+            font-weight: bold;
+            color: var(--primary);
+            margin-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 5px;
+        }
+
+        .task {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin: 6px 0;
+            cursor: pointer;
+        }
+
+        .task.done {
+            background: #064e3b;
+            text-decoration: line-through;
+            color: #a7f3d0;
+            border-color: #059669;
+        }
+
+        .reset-btn {
+            background: #ef4444;
+            color: white;
+            width: 100%;
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h2>Ders Takip</h2>
+
+        <div class="progress-box">
+            <div style="font-size: 0.9rem;">Genel İlerleme: <span id="progress-text">0%</span></div>
+            <div class="progress-bg">
+                <div id="progress-fill"></div>
+            </div>
+        </div>
+
+        <div class="add-area">
+            <select id="daySelect">
+                <option>Pazartesi</option>
+                <option>Salı</option>
+                <option>Çarşamba</option>
+                <option>Perşembe</option>
+                <option>Cuma</option>
+                <option>Cumartesi</option>
+                <option>Pazar</option>
+            </select>
+            <input type="text" id="taskInput" placeholder="Konu...">
+            <button onclick="addTask()">Ekle</button>
+        </div>
+
+        <div id="app"></div>
+        <button class="reset-btn" onclick="showModal()">Tümünü Sıfırla</button>
+
+        <div class="modal-overlay" id="modal">
+            <div class="modal">
+                <p>Tüm veriler silinsin mi?</p>
+                <button class="btn-yes" onclick="resetAll()">Evet, Sil</button>
+                <button class="btn-no" onclick="closeModal()">İptal</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showModal() { document.getElementById('modal').style.display = 'flex'; }
+        function closeModal() { document.getElementById('modal').style.display = 'none'; }
+
+        function resetAll() {
+            localStorage.removeItem('myTasks');
+            tasks = [];
+            closeModal();
+            render();
+            updateProgress();
+        }
+
+        let tasks = JSON.parse(localStorage.getItem('myTasks')) || [];
+
+        function updateProgress() {
+            let completed = tasks.filter(t => t.done).length;
+            let percent = tasks.length ? Math.round((completed / tasks.length) * 100) : 0;
+            document.getElementById('progress-fill').style.width = percent + "%";
+            document.getElementById('progress-text').innerText = percent + "%";
+        }
+
+        function addTask() {
+            let day = document.getElementById('daySelect').value;
+            let name = document.getElementById('taskInput').value;
+            if (!name) return;
+            tasks.push({ id: Date.now(), day, name, done: false });
+            document.getElementById('taskInput').value = "";
+            save();
+        }
+
+        function toggleTask(id) {
+            tasks = tasks.map(t => t.id === id ? { ...t, done: !t.done } : t);
+            save();
+        }
+
+        function deleteTask(id) {
+            event.stopPropagation();
+            tasks = tasks.filter(t => t.id !== id);
+            save();
+        }
+
+        function save() {
+            localStorage.setItem('myTasks', JSON.stringify(tasks));
+            render();
+            updateProgress();
+        }
+
+        function render() {
+            let app = document.getElementById('app');
+            app.innerHTML = "";
+            ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"].forEach(day => {
+                let dayTasks = tasks.filter(t => t.day === day);
+                if (dayTasks.length === 0) return;
+                app.innerHTML += `
+                <div class="day-card">
+                    <div class="day-header">${day}</div>
+                    ${dayTasks.map(t => `
+                        <div class="task ${t.done ? 'done' : ''}" onclick="toggleTask(${t.id})">
+                            ${t.name}
+                            <span onclick="deleteTask(${t.id})" style="color:#f87171; font-size:1.2rem; padding:0 5px;">×</span>
+                        </div>
+                    `).join('')}
+                </div>`;
+            });
+        }
+        render();
+        updateProgress();
+    </script>
+</body>
+
+</html>
